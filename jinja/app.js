@@ -610,6 +610,24 @@ class EditorManager {
             readOnly: true
         });
 
+        // Контекстное меню: форматирование JSON в редакторе JSONPath
+        this.editors.text.addAction({
+            id: 'jsonpath-format-document',
+            label: 'Format Document (JSON)',
+            contextMenuGroupId: 'navigation',
+            contextMenuOrder: 0,
+            run: (editor) => {
+                const raw = editor.getValue();
+                if (!raw.trim()) return;
+                try {
+                    const parsed = JSON.parse(raw);
+                    editor.setValue(JSON.stringify(parsed, null, 4));
+                } catch (e) {
+                    // Не JSON — оставляем как есть
+                }
+            }
+        });
+
         // Инициализируем остальные элементы интерфейса
         this.initializeUI(savedData);
     }

@@ -72,11 +72,10 @@
             
             <!-- Редактор JSONPath -->
             <article id="bottom-right-container" class="editor-container">
-                <header class="editor-label">
-                    <div style="width: 98%; display: flex; flex-direction: column; flex-wrap: wrap; align-items: center;">
+                <header class="editor-label jsonpath-header">
+                    <div class="jsonpath-controls">
                         JSONPath отдельного рендера:
-                        <input id="jsonpath" class="editor-container"
-                            style="background: #202020; color: #eee; outline-width: 0px; border: unset"
+                        <input id="jsonpath"
                             placeholder="$.messages[0].content" value="$.messages[0].content">
                         <fieldset style="border: unset; margin: 4px 0 0 0; padding: 0;">
                             <legend class="sr-only">Режим JSONPath</legend>

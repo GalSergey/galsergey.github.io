@@ -78,6 +78,17 @@
                         <input id="jsonpath" class="editor-container"
                             style="background: #202020; color: #eee; outline-width: 0px; border: unset"
                             placeholder="$.messages[0].content" value="$.messages[0].content">
+                        <fieldset style="border: unset; margin: 4px 0 0 0; padding: 0;">
+                            <legend class="sr-only">Режим JSONPath</legend>
+                            <label title="Одно значение по пути, отформатированное в читаемый вид">
+                                <input type="radio" name="jsonpath-mode" value="render" checked>
+                                рендер
+                            </label>
+                            <label title="Полный SAI-конвейер (all#/keys#/keep_null#/sum#), сырые значения">
+                                <input type="radio" name="jsonpath-mode" value="extract">
+                                извлечение
+                            </label>
+                        </fieldset>
                     </div>
                 </header>
                 <div id="bottom-right" class="editor" role="textbox" aria-label="Редактор результата JSONPath" aria-readonly="true"></div>
@@ -86,6 +97,7 @@
     </main>
 
     <!-- Application Script -->
+    <script src="./jinja/jsonpath.js"></script>
     <script src="./jinja/app.js"></script>
     
     <!-- Screen Reader Only Styles -->

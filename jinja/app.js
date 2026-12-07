@@ -13,6 +13,7 @@ const CONFIG = {
         TEMPLATE: 'jinja2_template',
         DATA: 'jinja2_data',
         JSONPATH: 'jinja2_jsonpath',
+        JSONPATH_MODE: 'jinja2_jsonpath_mode',
         OUTPUT_FORMAT: 'jinja2_output_format',
         SAVED_TEMPLATES: 'jinja2_saved_templates'
     }
@@ -619,6 +620,10 @@ class EditorManager {
     initializeUI(savedData) {
         // Устанавливаем JSONPath
         document.getElementById('jsonpath').value = savedData.jsonpath;
+
+        // Устанавливаем режим JSONPath (рендер/извлечение)
+        const modeRadio = document.querySelector(`input[name="jsonpath-mode"][value="${savedData.jsonpathMode}"]`);
+        if (modeRadio) modeRadio.checked = true;
         
         // Устанавливаем формат вывода
         const formatRadio = document.querySelector(`input[name="output-format"][value="${savedData.outputFormat}"]`);
@@ -647,6 +652,14 @@ class EditorManager {
         document.getElementById("jsonpath").addEventListener("input", () => {
             this.renderJsonPath(this.output);
             this.saveToStorage(); // Сохраняем изменения
+        });
+
+        // Обработчик изменения режима JSONPath (рендер/извлечение)
+        document.querySelectorAll('input[name="jsonpath-mode"]').forEach(input => {
+            input.addEventListener("change", () => {
+                this.renderJsonPath(this.output);
+                this.saveToStorage();
+            });
         });
 
         // Обработчики кнопок управления шаблонами
@@ -744,6 +757,7 @@ class EditorManager {
             localStorage.setItem(CONFIG.STORAGE_KEYS.TEMPLATE, this.editors.template.getValue());
             localStorage.setItem(CONFIG.STORAGE_KEYS.DATA, this.editors.data.getValue());
             localStorage.setItem(CONFIG.STORAGE_KEYS.JSONPATH, document.getElementById('jsonpath').value);
+            localStorage.setItem(CONFIG.STORAGE_KEYS.JSONPATH_MODE, this.getJsonPathMode());
             localStorage.setItem(CONFIG.STORAGE_KEYS.OUTPUT_FORMAT, this.getSelectedFormat());
         } catch (error) {
             console.warn('Не удалось сохранить данные в Local Storage:', error);
@@ -758,12 +772,14 @@ class EditorManager {
             const template = localStorage.getItem(CONFIG.STORAGE_KEYS.TEMPLATE);
             const data = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
             const jsonpath = localStorage.getItem(CONFIG.STORAGE_KEYS.JSONPATH);
+            const jsonpathMode = localStorage.getItem(CONFIG.STORAGE_KEYS.JSONPATH_MODE);
             const outputFormat = localStorage.getItem(CONFIG.STORAGE_KEYS.OUTPUT_FORMAT);
 
             return {
                 template: template || EXAMPLE_DATA.template,
                 data: data || EXAMPLE_DATA.json,
                 jsonpath: jsonpath || '$.messages[0].content',
+                jsonpathMode: jsonpathMode || 'render',
                 outputFormat: outputFormat || 'json'
             };
         } catch (error) {
@@ -772,6 +788,7 @@ class EditorManager {
                 template: EXAMPLE_DATA.template,
                 data: EXAMPLE_DATA.json,
                 jsonpath: '$.messages[0].content',
+                jsonpathMode: 'render',
                 outputFormat: 'json'
             };
         }
@@ -1018,28 +1035,77 @@ class EditorManager {
         this.renderJsonPath(this.output);
     }
 
-    async renderJsonPath(rawText) {
+    // Локальный движок JSONPath (порт jsonpath-ng 1.7.0 ext + SAI-конвейер).
+    // Режим "рендер": одно значение по пути, отформатированное в читаемый вид
+    // (как раньше через сервер). Режим "извлечение": полный SAI-конвейер
+    // (all#/keys#/keep_null#/sum#) — сырые извлечённые значения без форматирования.
+    renderJsonPath(rawText) {
         if (!rawText) return;
-        
-        const json = rawText;
+
         const path = document.getElementById("jsonpath").value;
-        
+        const mode = this.getJsonPathMode();
+
+        let parsed;
         try {
-            const response = await fetch(`${CONFIG.API_BASE_URL}/jsonpath`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ "json": JSON.parse(json), "path": path })
-            });
-            const result = await response.json();
-            
-            if (result.error) {
-                this.editors.text.setValue(result.error);
+            parsed = JSON.parse(rawText);
+        } catch (e) {
+            // вывод не является валидным JSON — рендерим по тексту как раньше
+            try {
+                this.editors.text.setValue(this.formatJsonPathValue(rawText, mode));
+            } catch (error) {
+                this.editors.text.setValue("// Ошибка JSONPath:\n" + (error.pyType ? error.pyType + ": " + error.message : error.message));
+            }
+            return;
+        }
+
+        try {
+            if (mode === "extract") {
+                // Полный SAI-конвейер: префиксы all#/keys#/keep_null#/sum#
+                const value = SaiJsonPath.saiExtract(parsed, path);
+                this.editors.text.setValue(this.rawValueToString(value));
             } else {
-                this.editors.text.setValue(result.result[0] ? result.result[0] : "Unknown JSONPath");
+                // Режим рендера: первое значение по пути, отформатированное
+                const matches = SaiJsonPath.find(path, parsed);
+                if (!matches.length) {
+                    this.editors.text.setValue("Unknown JSONPath");
+                } else {
+                    this.editors.text.setValue(this.formatJsonPathValue(matches[0], mode));
+                }
             }
         } catch (error) {
-            this.editors.text.setValue("// Ошибка JSONPath:\n" + error.message);
+            const msg = error.pyType
+                ? error.pyType + ": " + error.message
+                : (error.message || String(error));
+            this.editors.text.setValue("// Ошибка JSONPath:\n" + msg);
         }
+    }
+
+    getJsonPathMode() {
+        const el = document.querySelector('input[name="jsonpath-mode"]:checked');
+        return el ? el.value : "render";
+    }
+
+    // Читаемое форматирование значения для режима рендера:
+    // переносы строк, декодирование \uXXXX и экранированных символов.
+    formatJsonPathValue(value) {
+        if (value === null || value === undefined) return "None";
+        if (typeof value === "object") return JSON.stringify(value, null, 2);
+        let s = String(value);
+        s = s.replace(/\\u[0-9a-fA-F]{4}/g, m => String.fromCharCode(parseInt(m.slice(2), 16)));
+        s = s.replace(/\\n/g, "\n").replace(/\\t/g, "\t").replace(/\\r/g, "\r")
+             .replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");
+        return s;
+    }
+
+    // Сырое представление извлечённого значения (режим извлечения):
+    // без декодирования и форматирования — как вернул бы SAI.
+    rawValueToString(value) {
+        if (value === null) return "None";
+        if (value === undefined) return "None";
+        if (Array.isArray(value)) return JSON.stringify(value);
+        if (typeof value === "object") return JSON.stringify(value);
+        if (typeof value === "boolean") return value ? "True" : "False";
+        return String(value);
     }
 }
 

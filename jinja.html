@@ -75,15 +75,15 @@
                 <header class="editor-label jsonpath-header">
                     <div class="jsonpath-controls">
                         <div class="jsonpath-title-row">
-                            <span>JSONPath отдельного рендера:</span>
+                            <h2 id="jsonpath-title">JSONPath извлечения признаков</h2>
                             <fieldset>
                                 <legend class="sr-only">Режим JSONPath</legend>
                                 <label title="Одно значение по пути, отформатированное в читаемый вид">
-                                    <input type="radio" name="jsonpath-mode" value="render" checked>
+                                    <input type="radio" name="jsonpath-mode" value="render">
                                     рендер
                                 </label>
                                 <label title="Полный SAI-конвейер (all#/keys#/keep_null#/sum#), сырые значения">
-                                    <input type="radio" name="jsonpath-mode" value="extract">
+                                    <input type="radio" name="jsonpath-mode" value="extract" checked>
                                     извлечение
                                 </label>
                             </fieldset>

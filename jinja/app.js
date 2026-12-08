@@ -642,6 +642,7 @@ class EditorManager {
         // Устанавливаем режим JSONPath (рендер/извлечение)
         const modeRadio = document.querySelector(`input[name="jsonpath-mode"][value="${savedData.jsonpathMode}"]`);
         if (modeRadio) modeRadio.checked = true;
+        this.updateJsonPathTitle();
         
         // Устанавливаем формат вывода
         const formatRadio = document.querySelector(`input[name="output-format"][value="${savedData.outputFormat}"]`);
@@ -675,6 +676,7 @@ class EditorManager {
         // Обработчик изменения режима JSONPath (рендер/извлечение)
         document.querySelectorAll('input[name="jsonpath-mode"]').forEach(input => {
             input.addEventListener("change", () => {
+                this.updateJsonPathTitle();
                 this.renderJsonPath(this.output);
                 this.saveToStorage();
             });
@@ -797,7 +799,7 @@ class EditorManager {
                 template: template || EXAMPLE_DATA.template,
                 data: data || EXAMPLE_DATA.json,
                 jsonpath: jsonpath || '$.messages[0].content',
-                jsonpathMode: jsonpathMode || 'render',
+                jsonpathMode: jsonpathMode || 'extract',
                 outputFormat: outputFormat || 'json'
             };
         } catch (error) {
@@ -806,7 +808,7 @@ class EditorManager {
                 template: EXAMPLE_DATA.template,
                 data: EXAMPLE_DATA.json,
                 jsonpath: '$.messages[0].content',
-                jsonpathMode: 'render',
+                jsonpathMode: 'extract',
                 outputFormat: 'json'
             };
         }
@@ -1100,7 +1102,15 @@ class EditorManager {
 
     getJsonPathMode() {
         const el = document.querySelector('input[name="jsonpath-mode"]:checked');
-        return el ? el.value : "render";
+        return el ? el.value : "extract";
+    }
+
+    updateJsonPathTitle() {
+        const title = document.getElementById('jsonpath-title');
+        if (!title) return;
+        title.textContent = this.getJsonPathMode() === 'render'
+            ? 'JSONPath отдельного рендера'
+            : 'JSONPath извлечения признаков';
     }
 
     // Читаемое форматирование значения для режима рендера:

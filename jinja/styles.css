@@ -75,10 +75,23 @@ body {
 }
 
 .jsonpath-title-row {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 10px;
+}
+
+.jsonpath-title-row h2 {
+    margin: 0;
+    text-align: center;
+}
+
+.jsonpath-title-row fieldset {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
 }
 
 .jsonpath-title-row fieldset {

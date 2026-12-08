@@ -1133,6 +1133,7 @@ class EditorManager {
         if (Array.isArray(value)) return JSON.stringify(value);
         if (typeof value === "object") return JSON.stringify(value);
         if (typeof value === "boolean") return value ? "True" : "False";
+        if (typeof value === "string") return JSON.stringify(value);
         return String(value);
     }
 }
